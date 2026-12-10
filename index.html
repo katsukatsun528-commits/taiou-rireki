@@ -137,7 +137,11 @@ header.top h1{font-size:18px;margin:0;flex:1;line-height:1.3}
 /* dialog */
 .scrim{position:fixed;inset:0;background:rgba(20,30,40,.45);display:flex;align-items:flex-end;justify-content:center;z-index:20}
 .sheet{background:var(--bg);width:100%;max-width:640px;border-radius:16px 16px 0 0;padding:18px 16px calc(20px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:10px}
+.sheet{max-height:92vh;overflow-y:auto}
 .sheet h3{margin:0;font-size:17px}
+.sheet textarea{min-height:110px;resize:vertical}
+.sheet .bar.split{justify-content:space-between;flex-wrap:wrap}
+.sheet .bar .grow{flex:1}
 .sheet label{font-size:13px;color:var(--mute);display:flex;flex-direction:column;gap:4px}
 .sheet input,.sheet select,.sheet textarea{border:1px solid var(--line);border-radius:10px;padding:9px 12px;background:var(--bg);color:var(--ink)}
 .sheet .bar{display:flex;gap:8px;justify-content:flex-end;margin-top:4px}
@@ -149,8 +153,8 @@ header.top h1{font-size:18px;margin:0;flex:1;line-height:1.3}
 
 <script>
 /* ===== 版数 ===== */
-var APP_VERSION="v1.0";
-var APP_DATE="2026-12-10";
+var APP_VERSION="v1.1";
+var APP_DATE="2026-12-11";
 
 /* ===== 設定 ===== */
 var DEFAULT_SETTINGS={theme:"white",photoMax:800,cats:["建築","設備","遊戯機"],kinds:["電話","来店・対面","現地確認","業者連絡","社内連絡","書類・手配","その他"]};
@@ -348,7 +352,7 @@ function renderDetail(){
     if(pos>0){var dd=daysBetween(idx[pos-1].at,p.at);gap=dd>0?'前の対応から'+dd+'日後':'同日'}
     h+='<li class="'+cls+'"><div class="dot" aria-hidden="true">'+mark+'</div><div class="body">'+
       '<div class="pmeta"><span class="d">'+fmtDate(p.at)+' '+fmtTime(p.at)+'</span>'+(p.kind?'<span class="chip">'+esc(p.kind)+'</span>':'')+(p.due?'<span class="duepill">期限 '+fmtDue(p.due)+'</span>':'')+
-      '<span class="gap">'+gap+'</span><button class="del" data-delpost="'+p.id+'">削除</button></div>'+
+      '<span class="gap">'+gap+'</span><button class="del" data-editpost="'+p.id+'">編集</button><button class="del" data-delpost="'+p.id+'">削除</button></div>'+
       '<p class="text">'+esc(p.text)+'</p>'+(p.photos&&p.photos.length?'<div class="thumbs">'+p.photos.map(function(u,i){return '<button class="th" data-ph="'+p.id+':'+i+'" aria-label="写真を大きく見る"><img src="'+u+'" alt="添付写真"></button>'}).join("")+'</div>':'')+'</div></li>';
   });
   h+='</ol><div class="foot">最初の記録から順に、下へさかのぼって読めます。</div>';
@@ -384,6 +388,23 @@ function renderDlg(){
      '<img class="big" src="'+src+'" alt="添付写真">'+
      '<div class="bar"><button class="btn" data-act="phdel">この写真を削除</button><button class="btn primary" data-act="dlgclose">閉じる</button></div></div></div>';
   }
+  if(d.type==="post"){
+    var kopts=settings.kinds.slice();if(d.kind&&kopts.indexOf(d.kind)<0)kopts.unshift(d.kind);
+    return '<div class="scrim" data-act="dlgclose"><div class="sheet" role="dialog" aria-modal="true" aria-label="記録の編集" data-stop="1">'+
+     '<h3>記録を編集</h3>'+
+     '<label>内容<textarea id="pe-text" placeholder="対応した内容">'+esc(d.text)+'</textarea></label>'+
+     '<label>種類<select id="pe-kind">'+kopts.map(function(k){return '<option'+(k===d.kind?' selected':'')+'>'+esc(k)+'</option>'}).join("")+'</select></label>'+
+     '<label>対応日時<input type="datetime-local" id="pe-at" value="'+esc(d.at)+'"></label>'+
+     '<label>期限（空にすると、この記録の期限を取り消します）<input type="date" id="pe-due" value="'+esc(d.due)+'"></label>'+
+     '<div class="bar split"><label class="btn small photobtn" style="flex-direction:row">写真を追加<input type="file" id="photo2" accept="image/*" multiple hidden></label><span class="stamp" style="font-size:12px;color:var(--mute)">'+d.photos.length+'/4枚</span></div>'+
+     (d.photos.length?'<div class="thumbs">'+d.photos.map(function(u,i){return '<span class="th"><img src="'+u+'" alt="添付写真"><button class="x" data-rmpe="'+i+'" aria-label="この写真を外す">×</button></span>'}).join("")+'</div>':'')+
+     '<div class="bar split"><button class="btn" data-act="pedel">この記録を削除</button><span style="display:flex;gap:8px"><button class="btn" data-act="dlgclose">やめる</button><button class="btn primary" data-act="pesave">保存</button></span></div></div></div>';
+  }
+  if(d.type==="postdel"){
+    return '<div class="scrim" data-act="dlgclose"><div class="sheet" role="dialog" aria-modal="true" aria-label="削除の確認" data-stop="1">'+
+     '<h3>この記録を削除しますか？</h3><p style="margin:0;color:var(--mute);font-size:14px">写真も消え、元に戻せません。</p>'+
+     '<div class="bar"><button class="btn" data-act="dlgclose">やめる</button><button class="btn primary" data-act="pedelyes">削除する</button></div></div></div>';
+  }
   if(d.type==="msg"){
     return '<div class="scrim" data-act="dlgclose"><div class="sheet" role="dialog" aria-modal="true" aria-label="お知らせ" data-stop="1"><h3>'+esc(d.text)+'</h3><div class="bar"><button class="btn primary" data-act="dlgclose">閉じる</button></div></div></div>';
   }
@@ -399,6 +420,23 @@ function renderDlg(){
      '<div class="bar"><button class="btn" data-act="dlgclose">やめる</button><button class="btn primary" data-act="delcaseyes">削除する</button></div></div></div>';
   }
   return "";
+}
+function recalcDue(c){
+  var cur="";
+  c.posts.slice().sort(function(a,b){return a.at<b.at?-1:1}).forEach(function(p){if(p.due)cur=p.due;else if(p.undue)cur=""});
+  c.due=cur;
+}
+function syncPostDlg(){
+  var d=view.dlg;if(!d||d.type!=="post")return;
+  var t=document.getElementById("pe-text");if(!t)return;
+  d.text=t.value;d.kind=document.getElementById("pe-kind").value;d.at=document.getElementById("pe-at").value;d.due=document.getElementById("pe-due").value;
+}
+function addPhotosDlg(files){
+  var list=Array.prototype.slice.call(files);
+  (function next(){
+    if(!list.length||view.dlg.photos.length>=4){render();return}
+    shrink(list.shift(),function(u){if(u&&view.dlg)view.dlg.photos.push(u);next()});
+  })();
 }
 function uniq(f){var s={},o=[];cases.forEach(function(c){var v=c[f];if(v&&!s[v]){s[v]=1;o.push(v)}});return o}
 
@@ -510,6 +548,7 @@ app.addEventListener("change",function(e){
     fr.onload=function(){try{var o=JSON.parse(fr.result);if(!o||o.app!=="taiou-rireki"||!Array.isArray(o.cases))throw 0;view.dlg={type:"restore",data:o}}catch(x){view.dlg={type:"msg",text:"このファイルは、このアプリのバックアップではありません。"}}render()};
     fr.readAsText(rf);return}
   if(e.target.id==="photo"){var fl=e.target.files;if(fl&&fl.length)addPhotos(fl);return}
+  if(e.target.id==="photo2"){var fl2=e.target.files;if(fl2&&fl2.length){syncPostDlg();addPhotosDlg(fl2)}return}
   var r=e.target.getAttribute&&e.target.getAttribute("data-ren");if(!r)return;
   var pr=r.split(":");var arr=settings[pr[0]],i=+pr[1],old=arr[i],nv=e.target.value.trim();
   if(!nv||(arr.indexOf(nv)>=0&&nv!==old)){e.target.value=old;return}
@@ -535,10 +574,16 @@ app.addEventListener("click",function(e){
     if(j>=0&&j<arr.length){var tmp=arr[i];arr[i]=arr[j];arr[j]=tmp;save();render()}return}
   var rm=t.closest("[data-rm]");if(rm){view.dlg={type:"rm",ref:rm.getAttribute("data-rm")};render();return}
   var f=t.closest("[data-filter]");if(f){view.filter=f.getAttribute("data-filter");render();return}
+  var rpe=t.closest("[data-rmpe]");if(rpe){syncPostDlg();view.dlg.photos.splice(+rpe.getAttribute("data-rmpe"),1);render();return}
+  var ep=t.closest("[data-editpost]");if(ep){
+    var ce=find(view.id);var pe=null;ce.posts.forEach(function(x){if(x.id===ep.getAttribute("data-editpost"))pe=x});
+    if(!pe)return;
+    view.dlg={type:"post",id:pe.id,text:pe.text,kind:pe.kind||"",at:toLocalInput(new Date(pe.at)),due:pe.due||"",photos:(pe.photos||[]).slice()};
+    render();return}
   var dp=t.closest("[data-delpost]");if(dp){
     var c=find(view.id);var pid=dp.getAttribute("data-delpost");
-    if(c.posts.length<=1){return}
-    c.posts=c.posts.filter(function(p){return p.id!==pid});save();render();return}
+    if(c.posts.length<=1){view.dlg={type:"msg",text:"記録が1件だけの案件では、この記録は削除できません。"};render();return}
+    view.dlg={type:"postdel",id:pid};render();return}
   var a=t.closest("[data-act]");if(!a)return;
   var act=a.getAttribute("data-act");
   if(act==="dlgclose"){if(a.classList.contains("scrim")&&t!==a)return;view.dlg=null;render();return}
@@ -546,6 +591,25 @@ app.addEventListener("click",function(e){
   if(act==="rmyes"){var rp=view.dlg.ref.split(":");var ar=settings[rp[0]],nm=ar[+rp[1]];ar.splice(+rp[1],1);
     if(rp[0]==="cats")cases.forEach(function(x){if(x.cat===nm)x.cat=""});
     if(view.catf===nm)view.catf="all";view.dlg=null;save();render();return}
+  if(act==="pesave"){
+    syncPostDlg();var dd=view.dlg;var cp=find(view.id);var tp=null;cp.posts.forEach(function(x){if(x.id===dd.id)tp=x});
+    if(!tp){view.dlg=null;render();return}
+    var nt=dd.text.trim();
+    if(!nt&&!dd.photos.length&&!dd.due){document.getElementById("pe-text").focus();return}
+    if(!nt)nt=tp.text;
+    if(!dd.at){document.getElementById("pe-at").focus();return}
+    var oldAt=tp.at,oldDue=tp.due||"";
+    tp.text=nt;tp.kind=dd.kind;tp.at=new Date(dd.at).toISOString();
+    if(dd.due)tp.due=dd.due;else delete tp.due;
+    if(dd.photos.length)tp.photos=dd.photos.slice();else delete tp.photos;
+    if(tp.fin&&cp.closed&&oldAt===cp.closed)cp.closed=tp.at;
+    if(oldDue!==(tp.due||"")||oldAt!==tp.at)recalcDue(cp);
+    view.dlg=null;save();render();return}
+  if(act==="pedel"){syncPostDlg();var cq=find(view.id);
+    if(cq.posts.length<=1){view.dlg={type:"msg",text:"記録が1件だけの案件では、この記録は削除できません。"};render();return}
+    view.dlg={type:"postdel",id:view.dlg.id};render();return}
+  if(act==="pedelyes"){var cr=find(view.id);var did=view.dlg.id;
+    cr.posts=cr.posts.filter(function(p){return p.id!==did});recalcDue(cr);view.dlg=null;save();render();return}
   if(act==="back"){view.name="list";view.editAt=false;view.pend=[];render();return}
   if(act==="new"){view.dlg={type:"case",id:null};render();return}
   if(act==="edit"){view.dlg={type:"case",id:view.id};render();return}
